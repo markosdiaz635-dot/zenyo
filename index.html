@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zenyo</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: linear-gradient(to right, #0f172a, #2563eb);
+    color: #333;
+}
+
+header {
+    text-align: center;
+    padding: 20px;
+    color: white;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    margin-top: 20px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    margin: 5px 0;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+select {
+    padding: 8px;
+    margin-bottom: 10px;
+}
+
+.progress {
+    height: 10px;
+    background: #ddd;
+    border-radius: 10px;
+    margin-top: 10px;
+}
+
+.progress-bar {
+    height: 10px;
+    width: 0%;
+    background: #22c55e;
+    border-radius: 10px;
+}
+.stat-box {
+    margin-top: 10px;
+    padding: 10px;
+    background: #f1f5f9;
+    border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>ZENYO</h1>
+    <p>Pronunciación real. Confianza real.</p>
+    <p id="levelDisplay"></p>
+</header>
+
+<div class="container">
+
+<div class="card">
+    <h2>Selecciona un tema de tu interes</h2>
+    <select id="themeSelect">
+        <option value="travel">Viajes</option>
+        <option value="social">Redes Sociales</option>
+        <option value="work">Trabajo</option>
+        <option value="games">Videojuegos</option>
+        <option value="skincare">Skincare</option>
+        <option value="slang">Slang</option>
+        <option value="affirmations">Afirmaciones Positivas</option>
+    </select>
+    <button onclick="startTheme()">Comenzar</button>
+</div>
+
+<div class="card" id="practiceSection" style="display:none;">
+    <h2>Frase</h2>
+    <p id="phraseText"></p>
+    <p><strong>Significado:</strong> <span id="translation"></span></p>
+
+    <button onclick="speakPhrase()">🔊 Escuchar</button>
+    <button onclick="startRecognition()">🎤 Practicar</button>
+    <button onclick="nextPhrase()">➡ Siguiente</button>
+
+    <div class="progress">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+
+    <p id="feedback"></p>
+</div>
+
+<div class="card">
+    <h2>Estadísticas</h2>
+    <div class="stat-box">
+        <p>Intentos totales: <span id="totalAttempts">0</span></p>
+        <p>Promedio de precisión: <span id="averageScore">0</span>%</p>
+        <p>Mejor puntuación: <span id="bestScore">0</span>%</p>
+    </div>
+</div>
+
+</div>
+
+<script>
+
+let stats = JSON.parse(localStorage.getItem("zenyo_stats")) || {
+attempts: 0,
+totalScore: 0,
+bestScore: 0
+};
+
+const database = {
+travel: [
+{text:"I would like to book a room.",translation:"Me gustaría reservar una habitación.",level:1},
+{text:"Where is the nearest subway station?",translation:"¿Dónde está la estación de metro más cercana?",level:1},
+{text:"I need to check in for my flight.",translation:"Necesito hacer check-in para mi vuelo.",level:2},
+{text:"Could you recommend a local attraction?",translation:"¿Podría recomendarme una atracción local?",level:2},
+{text:"My flight has been delayed due to weather conditions.",translation:"Mi vuelo ha sido retrasado por condiciones climáticas.",level:3}
+],
+
+social: [
+{text:"That post went viral overnight.",translation:"Esa publicación se hizo viral de la noche a la mañana.",level:1},
+{text:"She has a huge following online.",translation:"Ella tiene muchos seguidores en línea.",level:1},
+{text:"Social media influences public opinion.",translation:"Las redes sociales influyen en la opinión pública.",level:2},
+{text:"Online trends spread incredibly fast.",translation:"Las tendencias en línea se difunden increíblemente rápido.",level:2},
+{text:"Digital platforms shape modern communication.",translation:"Las plataformas digitales moldean la comunicación moderna.",level:3}
+],
+
+work: [
+{text:"I need to finish this report.",translation:"Necesito terminar este reporte.",level:1},
+{text:"We have a meeting tomorrow morning.",translation:"Tenemos una reunión mañana.",level:1},
+{text:"Let's review the project timeline.",translation:"Revisemos el cronograma del proyecto.",level:2},
+{text:"We must improve our productivity strategy.",translation:"Debemos mejorar nuestra estrategia de productividad.",level:2},
+{text:"Effective leadership drives team success.",translation:"Un liderazgo efectivo impulsa el éxito del equipo.",level:3}
+],
+
+games: [
+{text:"We need a better strategy.",translation:"Necesitamos una mejor estrategia.",level:1},
+{text:"I leveled up my character.",translation:"Subí de nivel mi personaje.",level:1},
+{text:"Team coordination is essential to win.",translation:"La coordinación es esencial para ganar.",level:2},
+{text:"This game requires quick decision making.",translation:"Este juego requiere toma rápida de decisiones.",level:2},
+{text:"Competitive gaming demands discipline and focus.",translation:"El gaming competitivo exige disciplina y enfoque.",level:3}
+],
+
+skincare: [
+{text:"I apply sunscreen every morning.",translation:"Aplico protector solar cada mañana.",level:1},
+{text:"This product helps reduce acne.",translation:"Este producto ayuda a reducir el acné.",level:1},
+{text:"Hydration is essential for healthy skin.",translation:"La hidratación es esencial para una piel sana.",level:2},
+{text:"Maintaining a skincare routine improves skin health.",translation:"Mantener una rutina mejora la salud de la piel.",level:2},
+{text:"Consistent care prevents premature aging.",translation:"El cuidado constante previene el envejecimiento prematuro.",level:3}
+],
+
+slang: [
+{text:"That party was lit!",translation:"¡Esa fiesta estuvo increíble!",level:1},
+{text:"I'm totally down for that.",translation:"Estoy totalmente de acuerdo.",level:1},
+{text:"That idea sounds dope.",translation:"Esa idea suena genial.",level:2},
+{text:"Stop ghosting me.",translation:"Deja de ignorarme.",level:2},
+{text:"That movie was mind-blowing.",translation:"Esa película fue impresionante.",level:3}
+],
+
+affirmations: [
+{text:"I am confident when I speak English.",translation:"Soy seguro cuando hablo inglés.",level:1},
+{text:"I improve my pronunciation every day.",translation:"Mejoro mi pronunciación cada día.",level:1},
+{text:"I express my ideas clearly.",translation:"Expreso mis ideas claramente.",level:2},
+{text:"Mistakes help me grow.",translation:"Los errores me ayudan a crecer.",level:2},
+{text:"I communicate with clarity and confidence.",translation:"Me comunico con claridad y confianza.",level:3}
+]
+};
+
+let currentTheme = null;
+let currentIndex = 0;
+
+function startTheme(){
+currentTheme=document.getElementById("themeSelect").value;
+currentIndex=0;
+document.getElementById("practiceSection").style.display="block";
+loadPhrase();
+updateStatsUI();
+}
+
+function loadPhrase(){
+let phrase=database[currentTheme][currentIndex];
+document.getElementById("phraseText").innerText=phrase.text;
+document.getElementById("translation").innerText=phrase.translation;
+document.getElementById("levelDisplay").innerText="Nivel: "+getLevelName(phrase.level);
+document.getElementById("progressBar").style.width="0%";
+document.getElementById("feedback").innerText="";
+}
+
+function nextPhrase(){
+if(currentIndex<database[currentTheme].length-1){
+currentIndex++;
+loadPhrase();
+}
+}
+
+function getLevelName(level){
+if(level===1)return"Beginner";
+if(level===2)return"Intermediate";
+return"Advanced";
+}
+
+function speakPhrase(){
+const utterance=new SpeechSynthesisUtterance(database[currentTheme][currentIndex].text);
+utterance.lang="en-US";
+speechSynthesis.speak(utterance);
+}
+
+function startRecognition(){
+if(!('webkitSpeechRecognition'in window)){alert("Usa Google Chrome.");return;}
+const recognition=new webkitSpeechRecognition();
+recognition.lang="en-US";
+recognition.start();
+recognition.onresult=function(event){
+const transcript=event.results[0][0].transcript;
+calculateAccuracy(transcript);
+};
+}
+
+function calculateAccuracy(userSpeech){
+const original=database[currentTheme][currentIndex].text.toLowerCase();
+const spoken=userSpeech.toLowerCase();
+const originalWords=original.split(" ");
+const spokenWords=spoken.split(" ");
+let matches=0;
+originalWords.forEach(word=>{if(spokenWords.includes(word)){matches++;}});
+const accuracy=Math.round((matches/originalWords.length)*100);
+document.getElementById("progressBar").style.width=accuracy+"%";
+document.getElementById("feedback").innerText="Precisión: "+accuracy+"%";
+
+stats.attempts++;
+stats.totalScore+=accuracy;
+if(accuracy>stats.bestScore){stats.bestScore=accuracy;}
+localStorage.setItem("zenyo_stats",JSON.stringify(stats));
+updateStatsUI();
+}
+
+function updateStatsUI(){
+document.getElementById("totalAttempts").innerText=stats.attempts;
+document.getElementById("averageScore").innerText=
+stats.attempts>0?Math.round(stats.totalScore/stats.attempts):0;
+document.getElementById("bestScore").innerText=stats.bestScore;
+}
+
+</script>
+
+</body>
+</html>
